@@ -1,95 +1,189 @@
-# Network Analysis: RTT Measurements with Wireshark
+# HTTP Traffic Analysis with Wireshark
 
-## Overview
-This document analyzes Round-Trip Time (RTT) measurements from a Wireshark capture, breaking down the differences between Transport Layer RTT and Application Layer RTT.
+## Part 1 – HTTP Response from Server
 
----
+After the client sends the HTTP GET request, the server responds with:
 
-## 1. Transport (TCP) RTT
+**Status:** `HTTP/1.1 200 OK`
 
-The Transport RTT is calculated during the TCP three-way handshake, measuring pure network latency between client and server.
+![HTTP Response](image.png)
 
-| **Metric** | **Details** |
-|:---|:---|
-| **Client IP** | `10.245.94.168` |
-| **Server IP** | `34.223.124.45` |
-| **Calculation** | `SYN-ACK Time` – `SYN Time` |
-| **Result** | `8.140136000` – `7.790782200` = **349.35 ms** |
+This indicates that:
 
-> **📌 Note:** This is the **base network RTT**. All subsequent TCP communication will be at least this fast.
+- The request was successfully received.
+- The server processed the request correctly.
+- The requested resource was returned to the client.
 
 ---
 
-## 2. Application (HTTP) RTT
+# Part 2 – HTTP Status Code
 
-The Application RTT measures the time from when the client sends the HTTP request to when it receives the first byte of the HTTP response. This includes both network latency and server processing time.
+The captured response contains the following status code:
 
-| **Metric** | **Details** |
-|:---|:---|
-| **Calculation** | `First Response Packet Time` – `HTTP GET Time` |
-| **Result** | `8.449520500` – `8.140954400` = **308.57 ms** |
+| **Field** | **Value** |
+|-----------|-----------|
+| **HTTP Version** | HTTP/1.1 |
+| **Status Code** | **200 OK** |
+| **Meaning** | The request was successful and the server returned the requested resource. |
 
-> **📌 Note:** The Application RTT includes:
-> - Network RTT (Transport Layer)
-> - Server Processing Time
-
----
-
-## 3. Detailed Packet Analysis
-
-| **Packet** | **Time** | **Source → Destination** | **Key Info** | **Analysis** |
-|:---|:---|:---|:---|:---|
-| **#38** | `7.790782200` | Client → Server | **TCP SYN** | Start of Transport RTT |
-| **#39** | `8.140136000` | Server → Client | **TCP SYN-ACK** | **Transport RTT = 349.35 ms** |
-| **#40** | `8.140751300` | Client → Server | **TCP ACK** | Handshake complete |
-| **#41** | `8.140954400` | Client → Server | **HTTP GET** | Start of Application RTT |
-| **#42** | `8.449512100` | Server → Client | **TCP ACK** | Transport ACK (not HTTP response) |
-| **#43** | `8.449520500** | Server → Client | **TCP Packet (1 of 4)** | **First byte of HTTP response** |
-| **#44-#45** | ... | Server → Client | **More TCP Packets** | Remaining response data |
-| **#46** | `8.449534000` | Server → Client | **HTTP 200 OK** | Final reassembled response |
+![HTTP Status Code](image-1.png)
 
 ---
 
-## 4. Key Observation
+# Part 3 – RTT (Round Trip Time) Analysis
 
-> **⚠️ Interesting Finding:** The **Application RTT (308.57 ms)** is actually **slightly *less* than** the **Transport RTT (349.35 ms)**.
+## Application Layer RTT
 
-### Why does this happen?
+Application RTT measures the time between sending an **HTTP GET** request and receiving the **first byte of the HTTP response**.
 
-| **Factor** | **Explanation** |
-|:---|:---|
-| **Cold vs. Warm Routes** | Transport RTT includes initial routing delays; subsequent packets benefit from "warm" routes |
-| **Client-Side Processing** | Initial SYN packet may experience client-side delays |
-| **Network Stack Optimization** | Established connections often process faster |
+It includes:
 
-> **💡 Takeaway:** Measuring RTTs separately provides different insights into network and server performance.
+- Network delay (TCP RTT)
+- Server processing time
+
+**Formula**
+
+```text
+Application RTT = Transport RTT + Server Processing Time
+```
+
+### Calculation
+
+| **Packet** | **Time (s)** |
+|------------|-------------:|
+| HTTP GET (#41) | 8.140954400 |
+| First HTTP Response (#43) | 8.449520500 |
+
+```text
+Application RTT
+= 8.449520500 − 8.140954400
+= 0.3085661 s
+≈ 308.57 ms
+```
+
+The time difference is approximately **308.57 ms**.
+
+![Application RTT](image-2.png)
 
 ---
 
-## 5. Troubleshooting: Delta Time > 2 Seconds
+## Transport Layer RTT (TCP RTT)
 
-When you observe **delta times exceeding 2 seconds**, use this reference table to identify the likely culprit:
+Transport RTT is calculated during the **TCP Three-Way Handshake**.
 
-| **Symptom** | **Likely Culprit** | **Wireshark Filter** |
-|:---|:---|:---|
-| Gap occurs after TCP handshake but before HTTP response | **Server Processing** (slow app/database) | `http` or `tcp.analysis.ack_rtt` |
-| Gap occurs during data transfer with retransmissions | **Network/Bandwidth** (packet loss, congestion) | `tcp.analysis.retransmission` |
-| Gap occurs before the first SYN or after receiving data | **Client-Side** (DNS, app lag, user delay) | `dns` or `http.time` |
-| Gap occurs with TCP ZeroWindow events | **Receiver Overwhelmed** (client or server) | `tcp.analysis.zero_window` |
+It measures only the network latency between the client and the server.
 
-### What is TCP ZeroWindow?
+### Calculation
 
-> **🔴 TCP ZeroWindow** means: *"My buffer is full. Stop sending data. I need time to process what I already have."*
+| **Packet** | **Time (s)** |
+|------------|-------------:|
+| SYN (#38) | 7.790782200 |
+| SYN-ACK (#39) | 8.140136000 |
 
-**Filter**: `tcp.analysis.zero_window`
+```text
+Transport RTT
+= 8.140136000 − 7.790782200
+= 0.3493538 s
+≈ 349.35 ms
+```
+
+The Transport RTT is approximately **349.35 ms**.
+
+![Transport RTT](image-3.png)
 
 ---
 
-## 6. Summary
+## RTT Summary
 
-| **Layer** | **RTT Type** | **Time** | **Key Insight** |
-|:---|:---|:---|:---|
-| **Transport Layer** | TCP RTT | **349.35 ms** | Pure network latency |
-| **Application Layer** | HTTP RTT | **308.57 ms** | Network + Server processing |
+| **Metric** | **Calculation** | **Result** |
+|------------|-----------------|-----------:|
+| **Transport (TCP) RTT** | SYN → SYN-ACK | **349.35 ms** |
+| **Application (HTTP) RTT** | HTTP GET → First HTTP Response | **308.57 ms** |
 
-> **✅ Conclusion:** The application performed **40.78 ms faster** on an established connection, demonstrating the benefit of TCP connection reuse and optimized server processing.
+---
+
+## Packet-by-Packet Analysis
+
+| **Packet** | **Time (s)** | **Source → Destination** | **Description** |
+|------------|-------------:|--------------------------|-----------------|
+| **#38** | 7.790782200 | Client → Server | TCP **SYN** (Start of TCP handshake) |
+| **#39** | 8.140136000 | Server → Client | TCP **SYN-ACK** (Transport RTT ends) |
+| **#40** | 8.140751300 | Client → Server | TCP **ACK** (TCP connection established) |
+| **#41** | 8.140954400 | Client → Server | **HTTP GET** request |
+| **#42** | 8.449512100 | Server → Client | TCP ACK acknowledging the GET request |
+| **#43** | 8.449520500 | Server → Client | First TCP segment containing the HTTP response |
+| **#44** | — | Server → Client | Additional HTTP response data |
+| **#45** | — | Server → Client | Additional HTTP response data |
+| **#46** | 8.449534000 | Server → Client | Reassembled **HTTP/1.1 200 OK** response |
+
+---
+
+## Observation
+
+Interestingly, the measured **Application RTT (308.57 ms)** is slightly smaller than the **Transport RTT (349.35 ms)**.
+
+This can occur because:
+
+- The TCP handshake measures the initial network connection setup.
+- After the connection is established, packets may follow an optimized path.
+- The operating system and network stack can process subsequent packets more efficiently.
+
+Therefore, **Transport RTT** and **Application RTT** do not always have to be identical.
+
+---
+
+# Part 4 – Diagnosing Large Delays (> 2 Seconds)
+
+If the **Time Delta** between packets is greater than **2 seconds**, the delay may originate from different components.
+
+## Common Causes
+
+| **Observed Symptom** | **Likely Cause** |
+|----------------------|------------------|
+| Delay occurs after TCP handshake but before HTTP response | **Server processing** (slow application or database) |
+| Delay occurs during data transfer with retransmissions | **Network congestion**, bandwidth limitation, or packet loss |
+| Delay occurs before the SYN packet or before sending the request | **Client-side delay** (application, DNS lookup, or user action) |
+| TCP ZeroWindow packets appear | Receiver cannot process incoming data fast enough |
+
+---
+
+## How to Identify the Problem in Wireshark
+
+| **Wireshark Feature** | **What to Look For** | **Possible Cause** |
+|-----------------------|----------------------|--------------------|
+| **Time Delta** | Large gaps between packets | General communication delay |
+| **TCP Retransmission** | Multiple retransmitted packets | Packet loss or network congestion |
+| **TCP Duplicate ACK** | Repeated ACKs | Lost packets |
+| **TCP ZeroWindow** | Receiver advertises a zero window | Client or server processing bottleneck |
+| **HTTP Request → Response Gap** | Long delay before first response | Slow server processing |
+| **DNS Query Delay** | Long DNS resolution time | DNS server or client issue |
+
+---
+
+## TCP ZeroWindow
+
+**TCP ZeroWindow** means that the receiver's buffer is full and it cannot accept more data temporarily.
+
+In simple terms:
+
+> "My receive buffer is full. Please stop sending data until I finish processing the existing data."
+
+This usually indicates:
+
+- High CPU usage
+- Slow disk operations
+- Slow application processing
+- Insufficient receive buffer space
+
+---
+
+# Conclusion
+
+| **Metric** | **Value** |
+|------------|----------:|
+| **HTTP Status** | **200 OK** |
+| **Transport RTT** | **349.35 ms** |
+| **Application RTT** | **308.57 ms** |
+| **TCP Handshake** | Successful |
+| **HTTP Request** | Successful |
+| **HTTP Response** | Successfully received |
