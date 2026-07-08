@@ -42,7 +42,7 @@ The packet details include the following important fields:
 |-----------|-----------|
 | **Host** | `neverssl.com` |
 | **HTTP Version** | `HTTP/1.1` |
-| **User-Agent** | `curl/8.5.0` |
+| **User-Agent** | `curl/8.18.0` |
 | **Method** | `GET` |
 
 ![HTTP Header Details](image-5.png)
