@@ -1,61 +1,99 @@
-part1:
-###
-port.tcp == 80 (http packets )
-this is HTTP packets 
+# Part 1 – HTTP Packets
 
-![alt text](image.png)
+To display only **HTTP** packets in Wireshark, use the following display filter:
 
-get packet for client send to server to load html scource file
-![alt text](image-1.png)
+```text
+tcp.port == 80
+```
 
-inside packet 
-![alt text](image-2.png)
-and this is answer from server 200 ok packet 
+This filter shows all traffic using **TCP port 80 (HTTP)**.
 
-![alt text](image-3.png)
+The captured HTTP packets are shown below.
 
-part2.1:
-###
-this is GET packet first one 
+![HTTP Packets](image.png)
 
+---
 
+The client sends an **HTTP GET** request to the server to retrieve the HTML page.
 
-part2:
-###
-Layer7-> Application
-http _ user-agent 
-![alt text](image-4.png)
-this is applicatoin layer 
+![HTTP GET Request](image-1.png)
 
+The packet details contain the HTTP request headers and request information.
 
-![alt text](image-5.png)
+![HTTP GET Details](image-2.png)
 
-Host
-HTTP Protocol Version
-User-Agent Header
-neverssl.com\r\n
-HTTP/1.1
-curl/8.5.0\r\n
+The server successfully responds with an **HTTP/1.1 200 OK** message, indicating that the requested resource was found and returned.
 
-part3:
-###
-Layer4-> Transport
-source & destination port & protocol type 
-![alt text](image-6.png)
+![HTTP 200 OK Response](image-3.png)
 
-sorce port and distionatoin port 
-![alt text](image-7.png)
+---
 
+# Part 2 – Application Layer (Layer 7)
 
-part4:
-###
-Layer3-> Network
-source _ destination IP
-![alt text](image-8.png)
+The first HTTP packet is the **GET** request sent by the client.
 
-and this is source _ destination IP
-![alt text](image-9.png)
+The Application layer contains the HTTP protocol information, including request headers.
 
+![Application Layer](image-4.png)
 
+The packet details include the following important fields:
 
+| **Field** | **Value** |
+|-----------|-----------|
+| **Host** | `neverssl.com` |
+| **HTTP Version** | `HTTP/1.1` |
+| **User-Agent** | `curl/8.5.0` |
+| **Method** | `GET` |
 
+![HTTP Header Details](image-5.png)
+
+### Explanation
+
+- **Host** specifies the destination website.
+- **HTTP Version** indicates the HTTP protocol used.
+- **User-Agent** identifies the client application sending the request.
+- **GET** requests the specified resource from the server.
+
+---
+
+# Part 3 – Transport Layer (Layer 4)
+
+The Transport layer uses the **TCP** protocol to provide reliable communication.
+
+The TCP header contains the source and destination port numbers.
+
+![Transport Layer](image-6.png)
+
+The packet details show:
+
+| **Field** | **Description** |
+|-----------|-----------------|
+| **Protocol** | TCP |
+| **Source Port** | Client's temporary (ephemeral) port |
+| **Destination Port** | **80 (HTTP)** |
+
+![TCP Ports](image-7.png)
+
+The source port is dynamically assigned by the operating system, while the destination port **80** identifies the HTTP service running on the server.
+
+---
+
+# Part 4 – Network Layer (Layer 3)
+
+The Network layer is responsible for delivering packets between hosts using **IP** addresses.
+
+The IP header contains the source and destination IP addresses.
+
+![Network Layer](image-8.png)
+
+The packet details show:
+
+| **Field** | **Description** |
+|-----------|-----------------|
+| **Source IP** | Client IP address |
+| **Destination IP** | Server IP address |
+| **Protocol** | IPv4 |
+
+![IP Addresses](image-9.png)
+
+The **Source IP** identifies the client that initiated the request, while the **Destination IP** identifies the web server hosting the requested resource.
